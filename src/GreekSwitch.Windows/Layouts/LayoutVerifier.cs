@@ -21,7 +21,7 @@ public static class LayoutVerifier
             return staticMap;
         }
 
-        var result = LayoutComparer.Verify(staticMap, new Win32KeyProbe(hkl));
+        var result = LayoutComparer.VerifySettled(staticMap, new Win32KeyProbe(hkl), () => Thread.Sleep(20));
         foreach (var mismatch in result.Mismatches)
         {
             logger.LogWarning(
@@ -42,7 +42,8 @@ public static class LayoutVerifier
 
     /// <summary>
     /// ToUnicodeEx with a synthetic key state. Flushes any pending dead key after each probe so
-    /// probes don't affect each other (this only touches the calling thread's keyboard state).
+    /// probes don't affect each other. Other programs can still disturb a dead key in between,
+    /// hence <see cref="LayoutComparer.VerifySettled"/>.
     /// </summary>
     private sealed unsafe class Win32KeyProbe(nint hkl) : IKeyProbe
     {

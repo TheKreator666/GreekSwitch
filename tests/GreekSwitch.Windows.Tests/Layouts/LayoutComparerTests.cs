@@ -55,6 +55,44 @@ public class LayoutComparerTests
         mismatch.Detail.Should().NotContain("x").And.NotContain("y");
     }
 
+    [Fact]
+    public void A_reading_disturbed_by_another_program_is_taken_again()
+    {
+        var disturbed = StaticLayouts.Greek.WithOverrides(compositions: new Dictionary<(char, char), char> { [(StaticLayouts.Tonos, 'ε')] = 'ε' });
+        var readings = 0;
+        var probe = new ChangingProbe(() => readings < 2 ? disturbed : StaticLayouts.Greek);
+
+        var result = LayoutComparer.VerifySettled(StaticLayouts.Greek, probe, () => readings++);
+
+        result.Mismatches.Should().BeEmpty();
+        result.Map.Compose(StaticLayouts.Tonos, 'ε').Should().Be('έ');
+    }
+
+    [Fact]
+    public void A_real_difference_is_still_believed()
+    {
+        var os = StaticLayouts.Greek.WithOverrides(new Dictionary<int, KeyDefinition> { ['W'] = new('ς', 'Σ') });
+        var pauses = 0;
+
+        var result = LayoutComparer.VerifySettled(StaticLayouts.Greek, new MapProbe(os), () => pauses++);
+
+        result.Map.Keys['W'].Should().Be(new KeyDefinition('ς', 'Σ'));
+        pauses.Should().Be(2, "three equal readings are enough");
+    }
+
+    [Fact]
+    public void Readings_that_never_settle_give_the_one_closest_to_the_static_map()
+    {
+        var one = StaticLayouts.Greek.WithOverrides(compositions: new Dictionary<(char, char), char> { [(StaticLayouts.Tonos, 'ε')] = 'ε' });
+        var two = StaticLayouts.Greek.WithOverrides(compositions: new Dictionary<(char, char), char> { [(StaticLayouts.Tonos, 'α')] = 'α', [(StaticLayouts.Tonos, 'ο')] = 'ο' });
+        var readings = 0;
+
+        var result = LayoutComparer.VerifySettled(StaticLayouts.Greek, new ChangingProbe(() => readings % 2 == 0 ? two : one), () => readings++);
+
+        result.Mismatches.Should().ContainSingle();
+        readings.Should().BeLessThan(20, "it must not hold up the start for long");
+    }
+
     /// <summary>Only meaningful on a Windows machine with both layouts installed; passes trivially elsewhere.</summary>
     [Theory]
     [InlineData(Lang.Greek)]
@@ -70,6 +108,14 @@ public class LayoutComparerTests
 
         verified.Keys.Should().BeEquivalentTo(StaticLayouts.For(lang).Keys);
         verified.Compositions.Should().BeEquivalentTo(StaticLayouts.For(lang).Compositions);
+    }
+
+    /// <summary>Answers from whichever map is current, as when another program interferes for a while.</summary>
+    private sealed class ChangingProbe(Func<LayoutMap> map) : IKeyProbe
+    {
+        public KeyOutput? Probe(int virtualKey, bool shift, bool capsLock) => new MapProbe(map()).Probe(virtualKey, shift, capsLock);
+
+        public char? Compose(KeyStroke deadKey, KeyStroke baseKey) => new MapProbe(map()).Compose(deadKey, baseKey);
     }
 
     /// <summary>An IKeyProbe that answers from a LayoutMap, emulating ToUnicodeEx.</summary>

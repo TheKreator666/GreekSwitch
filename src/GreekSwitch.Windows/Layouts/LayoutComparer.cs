@@ -24,6 +24,51 @@ public sealed record LayoutVerification(LayoutMap Map, IReadOnlyList<LayoutMisma
 /// </summary>
 public static class LayoutComparer
 {
+    private const int Agreeing = 3;
+    private const int MaxReadings = 12;
+
+    /// <summary>
+    /// <see cref="Verify"/>, but only believing a difference that shows up the same way three times
+    /// in a row. Windows keeps a pending dead key for all programs together, so a key typed, or
+    /// another program probing the layout, at that moment makes έ read as ε. If the readings never
+    /// settle, the one closest to the static map wins: interference only adds differences.
+    /// </summary>
+    /// <param name="pause">Waits a little between readings.</param>
+    public static LayoutVerification VerifySettled(LayoutMap expected, IKeyProbe probe, Action pause)
+    {
+        LayoutVerification? best = null, last = null;
+        var same = 0;
+        for (var i = 0; i < MaxReadings; i++)
+        {
+            if (i > 0)
+            {
+                pause();
+            }
+
+            var reading = Verify(expected, probe);
+            if (reading.Mismatches.Count == 0)
+            {
+                return reading;
+            }
+
+            same = last is not null && SameResult(last, reading) ? same + 1 : 1;
+            if (same == Agreeing)
+            {
+                return reading;
+            }
+
+            last = reading;
+            best = best is null || reading.Mismatches.Count < best.Mismatches.Count ? reading : best;
+        }
+
+        return best!;
+    }
+
+    private static bool SameResult(LayoutVerification a, LayoutVerification b) =>
+        a.Mismatches.SequenceEqual(b.Mismatches)
+        && a.Map.Keys.All(k => b.Map.Keys.TryGetValue(k.Key, out var key) && key == k.Value)
+        && a.Map.Compositions.All(c => b.Map.Compositions.TryGetValue(c.Key, out var composed) && composed == c.Value);
+
     public static LayoutVerification Verify(LayoutMap expected, IKeyProbe probe)
     {
         var mismatches = new List<LayoutMismatch>();
