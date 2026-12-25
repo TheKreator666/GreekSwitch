@@ -1,0 +1,43 @@
+# Hand-written long sentences in the everyday register of Greek offices, chats and universities:
+# English words inside Greek, Greek words inside English, and both languages back and forth.
+# Written for this project (no external source). Columns: id <TAB> text
+office:1	Καλημέρα σε όλους, σας στέλνω το report με τα αποτελέσματα του προηγούμενου μήνα και περιμένω το feedback σας μέχρι την Παρασκευή.
+office:2	Πρέπει να κάνουμε deploy την καινούργια έκδοση στο production server πριν από το meeting με τον πελάτη, αλλιώς θα χάσουμε το deadline.
+office:3	Ο manager ζήτησε να ετοιμάσουμε μια σύντομη παρουσίαση για το budget και να την ανεβάσουμε στο shared folder μέχρι αύριο το πρωί.
+office:4	Αν δεν ανοίγει το link που σου έστειλα, δοκίμασε να κάνεις refresh τη σελίδα ή άνοιξε το αρχείο από άλλον browser.
+office:5	Το application που φτιάχνουμε θα στέλνει αυτόματα ένα email στον χρήστη κάθε φορά που αλλάζει το password του λογαριασμού του.
+office:6	Χθες το βράδυ έπεσε ο server και κανείς δεν μπορούσε να συνδεθεί, οπότε κάναμε restart και ελέγξαμε τα logs μέχρι αργά.
+office:7	Μου αρέσει πολύ το design της νέας σελίδας, αλλά νομίζω ότι το menu πρέπει να είναι πιο απλό και το background πιο ανοιχτό.
+office:8	Κατέβασε το update, κλείσε όλα τα προγράμματα, κάνε restart τον υπολογιστή και πες μου αν βλέπεις ακόμα το ίδιο error message.
+office:9	Η ομάδα του marketing ετοιμάζει ένα newsletter για τους πελάτες, γι' αυτό χρειαζόμαστε τα κείμενα και τις φωτογραφίες σήμερα.
+office:10	Στο επόμενο meeting θα μιλήσουμε για το project της Θεσσαλονίκης, για το budget και για τους ανθρώπους που θα δουλέψουν μαζί μας.
+office:11	Έγραψα ένα μικρό script που διαβάζει το database, βρίσκει τα διπλά ονόματα και τα στέλνει σε ένα καινούργιο spreadsheet.
+office:12	Μην ξεχάσεις να κάνεις backup τα αρχεία σου πριν από το upgrade, γιατί την τελευταία φορά χάσαμε τη δουλειά μιας ολόκληρης εβδομάδας.
+office:13	Θα είμαι στο γραφείο μέχρι τις πέντε, μετά θα δουλέψω από το laptop στο σπίτι και θα απαντάω μόνο σε urgent μηνύματα.
+office:14	Το πρόβλημα δεν είναι το software αλλά το hardware, γιατί ο παλιός υπολογιστής δεν έχει αρκετή μνήμη για την καινούργια έκδοση.
+office:15	Αγόρασα ένα καινούργιο smartphone online, αλλά το κουτί ήρθε χωρίς charger και τώρα περιμένω απάντηση από το customer support.
+office:16	Οι φοιτητές πρέπει να ανεβάσουν το assignment στην πλατφόρμα μέχρι την Κυριακή και να απαντήσουν στο online quiz του μαθήματος.
+office:17	Διάβασα το paper που μου πρότεινες και βρήκα πολύ ενδιαφέρον το κομμάτι για το machine learning και τα μεγάλα γλωσσικά μοντέλα.
+office:18	Κάναμε ένα γρήγορο brainstorming με την ομάδα και καταλήξαμε ότι χρειαζόμαστε καλύτερο workflow και λιγότερα meetings κάθε εβδομάδα.
+office:19	Ο πελάτης θέλει να αλλάξουμε το logo, το font και τα χρώματα της σελίδας, αλλά το deadline παραμένει ίδιο με πριν.
+office:20	Πάτησε το κουμπί download πάνω δεξιά, διάλεξε τον φάκελο που θέλεις και περίμενε μερικά λεπτά μέχρι να τελειώσει η διαδικασία.
+office:21	Το weekend θα πάμε με φίλους στο βουνό, οπότε θα έχω το κινητό στο silent και δεν θα βλέπω notifications μέχρι τη Δευτέρα.
+office:22	Βρήκαμε ένα bug στη φόρμα του login που δεν άφηνε τους χρήστες να συνδεθούν όταν το username είχε ελληνικά γράμματα.
+office:23	Σας παρακαλώ να συμπληρώσετε το survey μέχρι αύριο, γιατί το management θέλει να δει τα στατιστικά πριν από το conference.
+office:24	Ανέβασα το video στο cloud και έδωσα access σε όλη την ομάδα, οπότε μπορείτε να αφήσετε τα σχόλιά σας απευθείας εκεί.
+office:25	Δεν ξέρω αν φταίει το wifi ή το router, αλλά από το πρωί το internet πέφτει κάθε πέντε λεπτά και δεν μπορώ να δουλέψω.
+office:26	The customer from Athens asked for the παραστατικό and the τιμολόγιο again, so please send both of them before the end of the day.
+office:27	In our office everybody says καλημέρα when they arrive, even the new colleagues who moved here from London and speak only English.
+office:28	The word φιλοξενία is hard to translate because it means much more than hospitality, and every Greek family understands it differently.
+office:29	Please add a field called διεύθυνση to the form, next to the field called όνομα, and make sure that the database accepts Greek letters.
+office:30	My grandmother always said υπομονή when we were in a hurry, and today I repeat the same word to my children every morning.
+office:31	The menu of the restaurant had only two words that I could read, ψωμί and νερό, but the food was better than anything I expected.
+office:32	When the system shows the message σφάλμα σύνδεσης, close the window, wait for one minute and then try to connect again.
+office:33	She wrote ευχαριστώ πολύ at the end of the message, so I think that the client is happy with the changes we made last week.
+office:34	Για το presentation θα πούμε πρώτα την ιστορία της εταιρείας and then we can show the numbers of the last three years.
+office:35	Μίλησα με τον πελάτη και μου είπε ότι the contract is ready, οπότε το μόνο που μένει είναι να βάλουμε τις υπογραφές.
+office:36	I will be late today, θα αργήσω περίπου μισή ώρα γιατί έχει πολλή κίνηση, so please start the meeting without me.
+office:37	Αυτό που λέω πάντα στην ομάδα είναι keep it simple, γιατί ο χρήστης δεν θέλει να διαβάζει οδηγίες για να στείλει ένα μήνυμα.
+office:38	The first version was slow, αλλά μετά από τις αλλαγές που κάναμε everything works faster και οι χρήστες είναι ευχαριστημένοι.
+office:39	Στείλε μου σε παρακαλώ το invoice, the delivery date and the phone number, για να ενημερώσω την αποθήκη πριν κλείσει.
+office:40	Let me know if you need anything else, αλλιώς θα κλείσω το ticket και θα συνεχίσω με την επόμενη εργασία της λίστας.

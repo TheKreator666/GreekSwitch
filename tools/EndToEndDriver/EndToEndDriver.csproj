@@ -13,6 +13,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\GreekSwitch.Windows\GreekSwitch.Windows.csproj" />
+    <ProjectReference Include="..\..\tests\GreekSwitch.TestSupport\GreekSwitch.TestSupport.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The long sentences the evaluation project types in its simulator. -->
+    <None Include="..\..\tests\GreekSwitch.Evaluation\Data\typing.tsv" Link="typing.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

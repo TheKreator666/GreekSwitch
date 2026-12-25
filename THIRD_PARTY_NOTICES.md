@@ -109,6 +109,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 |---|---|---|
 | `data/frequency/el.tsv`, `en.tsv`: also the input of the evaluation harness | wordfreq, as above | CC BY-SA 4.0 |
 | `tests/GreekSwitch.Evaluation/Data/sentences.*.tsv`: 400 sentences per language, sampled by `tools/FrequencyExport/sample_tatoeba.py` | Tatoeba, https://tatoeba.org (each line keeps its Tatoeba sentence id) | **CC BY 2.0 FR** |
+| `tests/GreekSwitch.Evaluation/Data/sentences.mixed.tsv`: sentences mixing Greek and English, collected by `tools/FrequencyExport/sample_mixed.py` | Greek and English Wikipedia (each line keeps the article revision, `https://el.wikipedia.org/?oldid=<revision>` or `en.`) and Tatoeba (sentence id) | **CC BY-SA 4.0** (Wikipedia), **CC BY 2.0 FR** (Tatoeba) |
 
 ## NuGet packages
 

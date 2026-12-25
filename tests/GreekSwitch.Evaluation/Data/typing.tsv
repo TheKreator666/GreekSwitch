@@ -1,0 +1,19 @@
+# Long sentences typed with the language and the layout changing between words. Every one must come
+# out exactly as written. Read by LongTypingTests and by the live test (tools/EndToEndDriver --matrix).
+# Columns: layout when typing starts (GR or EN) <TAB> text <TAB> note
+# Don't start a sentence with an accented letter: Chrome can lose an accent key pressed right after
+# the layout changes, with or without GreekSwitch.
+# '|' before a word = the user presses the layout hotkey there, whichever layout is active by then.
+
+# The user never switches; GreekSwitch has to follow the language
+EN	Πρέπει να κάνουμε deploy την καινούργια έκδοση στο production server πριν από τις διακοπές, αλλιώς θα χάσουμε το deadline.	never switched
+GR	In our office everybody says καλημέρα when they arrive, even the new colleagues who moved here from London and speak only English.	never switched, one Greek word
+GR	The first version was slow, αλλά μετά από τις αλλαγές που κάναμε everything works faster και οι χρήστες είναι ευχαριστημένοι.	never switched, back and forth
+
+# The user switches correctly for each language: nothing may change
+GR	Κατέβασε το |update, |κλείσε όλα τα προγράμματα, κάνε |restart |τον υπολογιστή και πες μου αν βλέπεις ακόμα το ίδιο |error message.	switched correctly
+EN	She wrote |ευχαριστώ πολύ |at the end of the message, so I think that the client is happy with the changes we made last week.	switched correctly
+
+# The user switches at the wrong moments
+GR	Χθες έγραψα ένα |μικρό script που διαβάζει το |database, βρίσκει τα διπλά ονόματα |και τα στέλνει σε ένα καινούργιο |spreadsheet.	hotkey pressed where it isn't needed
+EN	Please |send the report before the |meeting and then |call the customer, |γιατί περιμένει απάντηση από την προηγούμενη εβδομάδα.	hotkey pressed where it isn't needed

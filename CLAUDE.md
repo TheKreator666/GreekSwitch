@@ -103,8 +103,12 @@ TypingSession: KeyClassifier → WordBuffer (VK codes) → at a delimiter: Decis
   are then read with the new layout (`fti;ajv`).
 - Ignore events with `LLKHF_INJECTED` (our own output also carries `InputBuilder.Signature`).
 - A correction either happens completely or not at all. `Corrector.Replace` checks, in order:
-  modifier held → focus moved → Enter/Tab into a command window → Shift held → switch layout
-  and wait for it → user typed ahead → focus moved again. Any failure returns false and sends nothing.
+  modifier held → focus moved → Shift held → user typed ahead → Enter/Tab into a command window →
+  switch layout and wait for it → text before the caret (re-read for up to 150 ms while the app
+  catches up) → begin `KeyHold` → modifier, focus, Shift and typed ahead **again**. That last check
+  must stay inside the hold: anything slow after it lets a key slip in ahead of our Backspaces.
+  Any failure sends nothing. `UserBusy` (the text is still as typed) keeps the word for the next
+  correction or pause; `Refused` forgets it.
 - Switch the layout *before* typing, and type **real keys** of the target layout (`KeyPlanner`).
   Unicode injection is only the fallback; Windows 11 Notepad mangles it right after a switch.
 - Never retype Enter or Tab into a terminal or IDE (`CommandWindows`).

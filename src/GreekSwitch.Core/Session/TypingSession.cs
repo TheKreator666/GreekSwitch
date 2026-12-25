@@ -110,9 +110,7 @@ public sealed class TypingSession
             case KeyAction.Backspace:
                 if (!_buffer.Pop())
                 {
-                    _run.Clear(); // deleted into text before the word: the run no longer matches the screen
-                    _accentRun.Clear();
-                    ClearLast();
+                    ForgetTypedText(); // deleted into text before the word: it no longer matches the screen
                 }
 
                 break;
@@ -133,9 +131,7 @@ public sealed class TypingSession
     {
         ClearSuggestion();
         _buffer.MarkTainted();
-        _run.Clear();
-        _accentRun.Clear();
-        ClearLast();
+        ForgetTypedText();
         _undo.Disarm();
     }
 
@@ -176,7 +172,7 @@ public sealed class TypingSession
         var target = shown.Other();
         var shownText = _engine.Display(keys, typed, shown);
         var converted = _engine.Display(keys, typed, target);
-        if (!_output.Replace(shownText + delimiter, converted + delimiter, target))
+        if (_output.Replace(shownText + delimiter, converted + delimiter, target) != CorrectionResult.Applied)
         {
             _logger.LogInformation("Hotkey conversion not applied, lang {From}→{To}", shown.Code(), target.Code());
             Array.Clear(keys);
@@ -228,7 +224,7 @@ public sealed class TypingSession
 
         _pending = null;
         _suggestions?.Hide();
-        if (!_output.Replace(pending.Before, pending.After, pending.Layout))
+        if (_output.Replace(pending.Before, pending.After, pending.Layout) != CorrectionResult.Applied)
         {
             _logger.LogInformation("Suggestion not applied, kind {Kind}", pending.Undo.LoanwordTarget is null ? "layout" : "loanword");
             return false;
@@ -243,9 +239,7 @@ public sealed class TypingSession
             _engine.RecordContext(pending.Layout); // only counted once the user took it
         }
 
-        _run.Clear();
-        _accentRun.Clear();
-        ClearLast();
+        ForgetTypedText();
         _undo.Arm(pending.Undo);
         Corrected?.Invoke(this, EventArgs.Empty);
         _logger.LogInformation(
@@ -261,9 +255,7 @@ public sealed class TypingSession
         ClearSuggestion();
         _skipLoanwordOnce = false;
         _buffer.Reset();
-        _run.Clear();
-        _accentRun.Clear();
-        ClearLast();
+        ForgetTypedText();
         _undo.Disarm();
     }
 
@@ -363,10 +355,15 @@ public sealed class TypingSession
             return;
         }
 
-        _accentRun.Clear();
-        if (!_output.Retouch(span.Original, span.Replacement))
+        var result = _output.Retouch(span.Original, span.Replacement);
+        if (result != CorrectionResult.UserBusy)
         {
-            _logger.LogInformation("Accents not added, words {Words}", span.Words);
+            _accentRun.Clear(); // otherwise the user has just typed on: try again at the next pause
+        }
+
+        if (result != CorrectionResult.Applied)
+        {
+            _logger.LogInformation("Accents not added, words {Words}, result {Result}", span.Words, result);
             return;
         }
 
@@ -433,15 +430,13 @@ public sealed class TypingSession
                 var undo = new UndoRecord(shown, replace.Target, word.Keys, Lang.Greek, Words: [], LoanwordTarget: replace.Target);
 
                 // The Greek layout stays: the user is writing Greek. Latin letters go out as Unicode.
-                if (!_output.Replace(shown + delimiter.Text, replace.Target + delimiter.Text, Lang.Greek))
+                if (_output.Replace(shown + delimiter.Text, replace.Target + delimiter.Text, Lang.Greek) != CorrectionResult.Applied)
                 {
                     _logger.LogInformation("Loanword replacement not applied, tier {Tier}", (int)replace.Tier);
                     return;
                 }
 
-                _run.Clear();
-                _accentRun.Clear(); // Latin letters now: Greek keys can't retype them
-                ClearLast();
+                ForgetTypedText(); // Latin letters now: Greek keys can't retype them
                 _undo.Arm(undo);
                 _logger.LogInformation("Loanword replaced, tier {Tier}, length {Length}", (int)replace.Tier, replace.Target.Length);
                 Corrected?.Invoke(this, EventArgs.Empty);
@@ -514,11 +509,26 @@ public sealed class TypingSession
         var original = string.Join(' ', originals);
         var replacement = string.Join(' ', replacements);
 
-        if (!_output.Replace(original + delimiter.Text, replacement + delimiter.Text, replace.TargetLayout))
+        var result = _output.Replace(original + delimiter.Text, replacement + delimiter.Text, replace.TargetLayout);
+        if (result != CorrectionResult.Applied)
         {
-            _logger.LogInformation("Replacement not applied, lang {From}→{To}", replace.SourceLayout.Code(), replace.TargetLayout.Code());
-            _run.Clear();
-            _accentRun.Clear();
+            _logger.LogInformation(
+                "Replacement not applied, lang {From}→{To}, result {Result}",
+                replace.SourceLayout.Code(),
+                replace.TargetLayout.Code(),
+                result);
+            if (result == CorrectionResult.UserBusy)
+            {
+                // Still on screen as typed: the next confident correction can fix it with its own word.
+                _run.Add(word.Keys, word.Layout, word.Layout);
+                _accentRun.AddFixed(replace.Original + delimiter.Text);
+            }
+            else
+            {
+                _run.Clear();
+                _accentRun.Clear();
+            }
+
             SetLast(word.Keys, word.Layout, word.Layout, delimiter.Text);
             return;
         }
@@ -602,10 +612,8 @@ public sealed class TypingSession
     /// </summary>
     private void Revert(UndoRecord undo)
     {
-        _run.Clear();
-        _accentRun.Clear();
-        ClearLast();
-        if (!_output.Replace(undo.Replacement, undo.Original, undo.OriginalLayout))
+        ForgetTypedText();
+        if (_output.Replace(undo.Replacement, undo.Original, undo.OriginalLayout) != CorrectionResult.Applied)
         {
             // The user's Backspace still deleted the delimiter; carry on as an ordinary Backspace.
             _logger.LogInformation("Undo not applied");
@@ -644,6 +652,14 @@ public sealed class TypingSession
             undo.OriginalLayout.Code(),
             undo.Original.Length,
             learned);
+    }
+
+    /// <summary>What was typed before the current word may no longer be what the screen shows: forget it.</summary>
+    private void ForgetTypedText()
+    {
+        _run.Clear();
+        _accentRun.Clear();
+        ClearLast();
     }
 
     private void SetLast(IReadOnlyList<KeyStroke> keys, Lang typed, Lang shown, string delimiter)

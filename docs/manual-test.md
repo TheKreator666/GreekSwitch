@@ -9,7 +9,9 @@ Tip: make the active layout visible in the taskbar, so you can see GreekSwitch s
 
 Before a manual pass, `tools/EndToEndDriver` runs a quick automated smoke test in Notepad
 (wrong-layout sentences, both convert hotkeys, undo, clipboard restore) against a Debug build in
-test mode; see the comment at the top of its `Program.cs`. It doesn't replace the checks below.
+test mode; see the comment at the top of its `Program.cs`. `--matrix <work dir>` types short cases and
+long mixed Greek/English sentences into Notepad, Word, browsers and WordCraft (about 4 minutes per
+app; `--gap=60` types faster, `--case=<name>` picks cases). It doesn't replace the checks below.
 
 ## 0. Start-up
 

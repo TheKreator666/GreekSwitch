@@ -126,6 +126,38 @@ and accent batch skipped by the text check. Chrome keeps a typed trailing space 
 space (U+00A0), so the text never ended with the typed word + space. `Classify` now reads a
 no-break space as a space (one Backspace deletes either). Chrome 0/5 → 4/5.
 
+## Issue G: corrections that sometimes didn't happen or deleted the wrong letters (fixed in code, 2026-12-24)
+
+Found by reading the code; covered by unit tests. `--matrix` after the change (2026-12-24, 120 ms
+between keys): Notepad, Edge, Chrome, Firefox and WordCraft all 5/5; Word wasn't tested (the driver
+found no Word on the machine). No correction was skipped in that run, so it shows nothing broke, but
+the new skip-and-retry paths themselves are only proven by the unit tests.
+
+- **A key could slip in before the Backspaces.** The typed-ahead check ran before the UI Automation
+  read (up to 150 ms), not after it. `Corrector.Send` now repeats all guards once `KeyHold` is on.
+  This may be the cause of open issue 2, but that was never reproduced.
+- **The screen could be read too early.** The worker can read the text before a busy app has shown
+  the Space, which looked like a mismatch and skipped the correction (or the undo). A mismatch is
+  now re-read for up to 150 ms (`Corrector.ScreenLag`).
+- **A word skipped because the user typed on was never fixed.** It now stays in the run and is
+  fixed with the next confident correction; skipped accents wait for the next pause.
+- **The layout was switched even if the user had already typed on**, splitting the next word over
+  two layouts, which is never judged. The check now also runs before the switch.
+- **A word erased and retyped after switching layout was never judged:** `WordBuffer` kept its
+  mixed-layout flag after the keys were gone.
+
+**Long mixed sentences live (2026-12-25).** `--matrix` now also types the seven long sentences of
+`tests/GreekSwitch.Evaluation/Data/typing.tsv`, 12 cases per app. At 120 ms between keys: Notepad,
+Firefox and WordCraft 12/12, Edge and Chrome 11/12. At 60 ms: Notepad 12/12, Chrome 11/12. No
+correction was refused at either speed. The one miss is the same each time: a sentence starting with
+`Έγραψα`, typed right after a layout switch, came out as `Εγραψα`. The log shows GreekSwitch left the
+word alone, and Chrome did the same in a control run where GreekSwitch ignored the keys (Edge kept
+the accent in its control run). The sentence now starts with another word; that wording has only
+been run in the simulator.
+
+Still open: a key typed *during* the switch (about 50-70 ms) cancels the correction with the layout
+already switched, so the next word is split. Only hold-and-release (milestone 16) avoids that.
+
 ## Open issues
 
 1. **Who accents words after Space in Notepad?** With GreekSwitch stopped, `προγραμμα`,

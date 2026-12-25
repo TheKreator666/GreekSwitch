@@ -47,7 +47,8 @@ word* hotkey). Hashes learned before the policy was set still apply until the us
   carry languages, lengths, reasons and exception types (e.g. `Replacement made, lang GR→EN,
   length 11`), and never text. A unit test (`NoTextInLogsTests`) runs sentences, corrections
   and an undo through the pipeline with a capturing logger, and fails if any typed or produced
-  word appears. Exception messages are left out of the log as well.
+  word appears. Exception messages are left out of the log as well. A skipped correction is logged
+  with a fixed reason (`UserBusy` or `Refused`), never with what was on screen.
 - **Undo never stores the undone word as text.** An undone "word" could be a password typed into
   a box that UI Automation can't identify as a password box (some web pages, games, login
   forms that show the password). Undo therefore remembers only an HMAC-SHA256 hash of it. The
