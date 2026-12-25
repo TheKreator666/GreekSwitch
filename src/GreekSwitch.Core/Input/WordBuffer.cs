@@ -27,7 +27,7 @@ public sealed class WordBuffer
     private Lang _layout;
     private bool _tainted;
     private bool _followsPeriod;
-    private bool _mixedLayout;
+    private int _switchedAt; // index of the first key typed in another layout than the first key; 0 = none
 
     public IReadOnlyList<KeyStroke> Keys => new ArraySegment<KeyStroke>(_keys, 0, _count);
 
@@ -40,7 +40,7 @@ public sealed class WordBuffer
 
     public bool IsTainted => _tainted;
 
-    public bool IsMixedLayout => _mixedLayout;
+    public bool IsMixedLayout => _switchedAt > 0;
 
     public void Append(KeyStroke key, Lang activeLayout)
     {
@@ -48,9 +48,9 @@ public sealed class WordBuffer
         {
             _layout = activeLayout;
         }
-        else if (activeLayout != _layout)
+        else if (activeLayout != _layout && _switchedAt == 0)
         {
-            _mixedLayout = true;
+            _switchedAt = _count;
         }
 
         if (_count == _keys.Length)
@@ -78,6 +78,11 @@ public sealed class WordBuffer
         }
 
         _keys[--_count] = default;
+        if (_count <= _switchedAt)
+        {
+            _switchedAt = 0; // every key typed after the switch is gone again
+        }
+
         return true;
     }
 
@@ -89,7 +94,7 @@ public sealed class WordBuffer
     {
         CompletedWord? word = _count == 0
             ? null
-            : new CompletedWord(_keys[.._count], _layout, delimiter, _followsPeriod, _tainted, _mixedLayout);
+            : new CompletedWord(_keys[.._count], _layout, delimiter, _followsPeriod, _tainted, IsMixedLayout);
 
         Clear();
         _followsPeriod = word is not null && delimiter is { Kind: DelimiterKind.Punctuation, Text: "." };
@@ -120,6 +125,6 @@ public sealed class WordBuffer
         Array.Clear(_keys); // the whole array, including slots freed by Pop
         _count = 0;
         _tainted = false;
-        _mixedLayout = false;
+        _switchedAt = 0;
     }
 }

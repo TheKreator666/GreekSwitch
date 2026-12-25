@@ -68,6 +68,20 @@ public class AccentTests(LanguageDataFixture data)
         Sim().TypeIn(Lang.Greek, typed).Pause().Screen.Should().Be(typed);
 
     [Fact]
+    public void Accents_skipped_because_the_user_typed_on_are_added_at_the_next_pause()
+    {
+        var sim = Sim();
+        sim.RefuseNextReplacements = 1;
+        sim.RefusalReason = CorrectionResult.UserBusy;
+
+        sim.TypeIn(Lang.Greek, "ειναι ").Pause();
+        sim.Screen.Should().Be("ειναι ");
+
+        sim.TypeIn(Lang.Greek, "πολυ ").Pause();
+        sim.Screen.Should().Be("είναι πολύ ");
+    }
+
+    [Fact]
     public void Off_by_option() =>
         Sim(options: new SessionOptions()).TypeIn(Lang.Greek, "ειναι ").Pause().Screen.Should().Be("ειναι ");
 

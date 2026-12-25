@@ -1,4 +1,5 @@
 using GreekSwitch.Core.Layout;
+using GreekSwitch.Core.Session;
 using GreekSwitch.Core.Tests.Support;
 
 namespace GreekSwitch.Core.Tests.Session;
@@ -98,6 +99,30 @@ public class RetroactiveCorrectionTests(LanguageDataFixture data)
         var sim = new TypingSimulator(data).TypeIn(Lang.Greek, "είπε ότι ").TypeIn(Lang.English, "u;elv ");
 
         sim.Screen.Should().Be("είπε ότι θέλω ");
+    }
+
+    /// <summary>A fast typist is already on the next word when the correction is due: fix both together.</summary>
+    [Fact]
+    public void A_word_skipped_because_the_user_typed_on_is_fixed_with_the_next_one()
+    {
+        var sim = new TypingSimulator(data) { RefuseNextReplacements = 1, RefusalReason = CorrectionResult.UserBusy };
+        sim.TypeIn(Lang.English, "u;elv kalhm;era ");
+
+        sim.Screen.Should().Be("θέλω καλημέρα ");
+        sim.Replacements.Should().Be(1);
+
+        sim.Backspace();
+        sim.Screen.Should().Be("u;elv kalhm;era", "undo takes the whole batch back");
+    }
+
+    [Fact]
+    public void A_word_refused_for_any_other_reason_is_not_touched_again()
+    {
+        // E.g. another tool rewrote it: the screen may no longer show what was typed.
+        var sim = new TypingSimulator(data) { RefuseNextReplacements = 1 };
+        sim.TypeIn(Lang.English, "u;elv kalhm;era ");
+
+        sim.Screen.Should().Be("u;elv καλημέρα ");
     }
 
     [Fact]

@@ -145,6 +145,39 @@ public class WordBufferTests
     }
 
     [Fact]
+    public void Erasing_the_keys_typed_before_or_after_a_switch_clears_the_mixed_flag()
+    {
+        var buffer = new WordBuffer();
+        buffer.Append(K('H'), Lang.Greek);
+        buffer.Append(K('E'), Lang.English); // switched, then both erased and the word retyped
+        buffer.Pop();
+        buffer.Pop();
+        buffer.Append(K('H'), Lang.English);
+        var retyped = buffer.Complete(Space)!;
+        retyped.MixedLayout.Should().BeFalse();
+        retyped.Layout.Should().Be(Lang.English);
+
+        buffer.Append(K('H'), Lang.Greek);
+        buffer.Append(K('E'), Lang.Greek);
+        buffer.Append(K('L'), Lang.English);
+        buffer.Pop(); // only the key from the other layout erased
+        buffer.Append(K('L'), Lang.Greek);
+        buffer.Complete(Space)!.MixedLayout.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Erasing_some_of_the_keys_after_a_switch_keeps_the_mixed_flag()
+    {
+        var buffer = new WordBuffer();
+        buffer.Append(K('H'), Lang.Greek);
+        buffer.Append(K('E'), Lang.English);
+        buffer.Append(K('L'), Lang.English);
+        buffer.Pop();
+
+        buffer.Complete(Space)!.MixedLayout.Should().BeTrue();
+    }
+
+    [Fact]
     public void Restore_reloads_keys_for_continued_typing()
     {
         var buffer = new WordBuffer();

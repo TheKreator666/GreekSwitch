@@ -240,17 +240,17 @@ public sealed class TypingSimulator : ICorrectionOutput, ISuggestionSink
     /// <summary>Make every Replace fail, as the Corrector does when a guard trips.</summary>
     public bool RefuseReplacements { get; set; }
 
-    public bool Retouch(string text, string replacement)
+    public CorrectionResult Retouch(string text, string replacement)
     {
         if (RefuseReplacements)
         {
-            return false;
+            return RefusalReason;
         }
 
         if (RefuseNextReplacements > 0)
         {
             RefuseNextReplacements--;
-            return false;
+            return RefusalReason;
         }
 
         _committed.Append(_decoder.Decode(_pending, ActiveLayout));
@@ -274,7 +274,7 @@ public sealed class TypingSimulator : ICorrectionOutput, ISuggestionSink
 
         LastReplaced = text;
         Replacements++;
-        return true;
+        return CorrectionResult.Applied;
     }
 
     /// <summary>Letters changed in place by <see cref="Retouch"/>.</summary>
@@ -283,17 +283,20 @@ public sealed class TypingSimulator : ICorrectionOutput, ISuggestionSink
     /// <summary>Make only the next <c>n</c> Replace calls fail (a guard tripping once).</summary>
     public int RefuseNextReplacements { get; set; }
 
-    public bool Replace(string before, string after, Lang layout)
+    /// <summary>What a refused Replace or Retouch reports.</summary>
+    public CorrectionResult RefusalReason { get; set; } = CorrectionResult.Refused;
+
+    public CorrectionResult Replace(string before, string after, Lang layout)
     {
         if (RefuseReplacements)
         {
-            return false;
+            return RefusalReason;
         }
 
         if (RefuseNextReplacements > 0)
         {
             RefuseNextReplacements--;
-            return false;
+            return RefusalReason;
         }
 
         _committed.Append(_decoder.Decode(_pending, ActiveLayout));
@@ -318,7 +321,7 @@ public sealed class TypingSimulator : ICorrectionOutput, ISuggestionSink
 
         _committed.Remove(_committed.Length - backspaces, backspaces).Append(text);
         Replacements++;
-        return true;
+        return CorrectionResult.Applied;
     }
 
     private static KeyInput DelimiterKey(char c) => c switch

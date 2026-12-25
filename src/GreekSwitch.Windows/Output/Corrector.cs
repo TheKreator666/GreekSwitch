@@ -37,7 +37,7 @@ public interface IKeyboardState
 /// <summary>
 /// Applies a correction to the focused app: switch the layout, wait until the focused window
 /// reports it, check (where UI Automation allows) that the text before the caret is still what
-/// was typed, then press the real keys that type the replacement in that layout, in one
+/// was typed, check once more that the user hasn't typed on, then press the real keys that type the replacement in that layout, in one
 /// SendInput batch. Real keys rather than Unicode, because Windows 11 Notepad turns injected
 /// Unicode characters typed right after a layout switch into spaces or repeated letters,
 /// while it handles real keys fine. Unicode remains the fallback for characters no key types.
@@ -91,87 +91,56 @@ public sealed class Corrector : ICorrectionOutput
     /// <summary>Extra wait after the focused window reports a layout switch, before typing.</summary>
     public TimeSpan SwitchSettle { get; init; }
 
-    public bool Replace(string before, string after, Lang layout)
+    /// <summary>
+    /// How long to wait for the app to show the last key before believing that the text before the
+    /// caret was changed: we can get to read it before a busy app has handled the user's Space.
+    /// </summary>
+    public TimeSpan ScreenLag { get; init; } = TimeSpan.FromMilliseconds(150);
+
+    private static readonly TimeSpan ScreenPollInterval = TimeSpan.FromMilliseconds(30);
+
+    public CorrectionResult Replace(string before, string after, Lang layout)
     {
-        var backspaces = before.Length;
-        var text = after;
-
-        if (_keyboard.CommandModifierHeld)
+        if (BeforeStarting() is { } blocked)
         {
-            _logger.LogInformation("Correction skipped: a modifier key is held");
-            return false;
-        }
-
-        if (!_focus.StillFocused(_currentFocus()))
-        {
-            _logger.LogInformation("Correction skipped: focus moved to another control");
-            return false;
+            return blocked;
         }
 
         // Retyping Enter in a terminal would run the corrected text as a new command.
-        if (text.AsSpan().IndexOfAny('\n', '\t') >= 0 && _isCommandWindow(_currentFocus()))
+        if (after.AsSpan().IndexOfAny('\n', '\t') >= 0 && _isCommandWindow(_currentFocus()))
         {
             _logger.LogInformation("Correction skipped: Enter/Tab in a terminal or IDE");
-            return false;
-        }
-
-        // E.g. Shift still down from typing '?' or '!': wait for it, or our keys come out shifted.
-        if (!WaitUntil(() => !_keyboard.ShiftHeld))
-        {
-            _logger.LogInformation("Correction skipped: Shift is held");
-            return false;
+            return CorrectionResult.Refused;
         }
 
         if (!EnsureLayout(layout))
         {
             _logger.LogWarning("Correction skipped: switch to {Lang} not visible in time", layout.Code());
-            return false;
-        }
-
-        // Keys typed meanwhile are already on their way to the app, ahead of our Backspaces.
-        if (_typeAhead.UserTypedAhead)
-        {
-            _logger.LogInformation("Correction skipped: typing continued before it could be applied");
-            return false;
-        }
-
-        // Focus can also move during the layout switch and settle pause.
-        if (!_focus.StillFocused(_currentFocus()))
-        {
-            _logger.LogInformation("Correction skipped: focus moved to another control");
-            return false;
+            return CorrectionResult.Refused;
         }
 
         // Another tool (AutoCorrect, text suggestions, Grammarly) may have rewritten the word
         // after the delimiter; blind Backspaces would then delete the wrong characters.
-        switch (_textVerifier.BeforeCaret(before))
+        var match = ReadScreen(() => _textVerifier.BeforeCaret(before), m => m != TextMatch.Mismatch);
+        if (match == TextMatch.Mismatch)
         {
-            case TextMatch.Mismatch:
-                _logger.LogInformation("Correction skipped: the text before the caret is not what was typed");
-                return false;
-            case TextMatch.FirstLetterCapitalised:
-                // Word capitalised the sentence's first word: it would have done so to the right word too.
-                _logger.LogInformation("The app capitalised the first letter; the replacement keeps it");
-                text = CapitaliseFirstLetter(text);
-                break;
+            return TextDiffers();
         }
 
-        var keys = KeyPlanner.Plan(text, _maps(layout), _keyboard.CapsLockOn);
+        if (match == TextMatch.FirstLetterCapitalised)
+        {
+            // Word capitalised the sentence's first word: it would have done so to the right word too.
+            _logger.LogInformation("The app capitalised the first letter; the replacement keeps it");
+            after = CapitaliseFirstLetter(after);
+        }
+
+        var keys = KeyPlanner.Plan(after, _maps(layout), _keyboard.CapsLockOn);
         if (keys is null)
         {
             _logger.LogInformation("Replacement has a character no {Lang} key types; sending it as Unicode", layout.Code());
         }
 
-        var inputs = keys is null ? InputBuilder.Build(backspaces, text) : InputBuilder.BuildKeys(backspaces, keys, _scanCode);
-        var sent = SendHoldingUserKeys(inputs);
-        if (sent != inputs.Length)
-        {
-            // Typically UIPI: the target runs elevated and we don't.
-            _logger.LogWarning("SendInput delivered {Sent} of {Total} events (error {Error})", sent, inputs.Length, Marshal.GetLastPInvokeError());
-            return false;
-        }
-
-        return true;
+        return Send(keys is null ? InputBuilder.Build(before.Length, after) : InputBuilder.BuildKeys(before.Length, keys, _scanCode));
     }
 
     private static string CapitaliseFirstLetter(string text)
@@ -195,60 +164,106 @@ public sealed class Corrector : ICorrectionOutput
     /// the active layout types the letters, Unicode otherwise (e.g. the English layout is active
     /// after an English word; Unicode is only mangled right after a switch, and there is none).
     /// </summary>
-    public bool Retouch(string text, string replacement)
+    public CorrectionResult Retouch(string text, string replacement)
     {
         if (text.Length != replacement.Length)
         {
-            return false;
+            return CorrectionResult.Refused;
         }
 
+        if (BeforeStarting() is { } blocked)
+        {
+            return blocked;
+        }
+
+        // Where the text can be read, take what the app already did (its own accents, a sentence-start
+        // capital) and only fix the rest; any other difference means the text isn't ours to touch.
+        var onScreen = ReadScreen(
+            () => _textVerifier.ReadBeforeCaret(text.Length) is { } screen
+                ? Focus.UiaTextVerifier.Reconcile(screen, text, replacement)
+                : (text, replacement),
+            reconciled => reconciled is not null);
+        if (onScreen is not { } current)
+        {
+            return TextDiffers();
+        }
+
+        var layout = _layouts.CurrentLayout();
+        return Send(RetouchInputs(current.Text, current.Replacement, layout is { } lang ? _maps(lang) : null, _keyboard.CapsLockOn, _scanCode));
+    }
+
+    /// <summary>The checks before touching anything, the layout included. Null if the correction can go ahead.</summary>
+    private CorrectionResult? BeforeStarting()
+    {
+        // E.g. Shift still down from typing '?' or '!': give it a moment, or our keys come out shifted.
+        if (!_keyboard.CommandModifierHeld && _focus.StillFocused(_currentFocus()))
+        {
+            WaitUntil(() => !_keyboard.ShiftHeld);
+        }
+
+        return Blocked();
+    }
+
+    /// <summary>Why a correction can't be typed at this very moment, or null if it can. Never waits.</summary>
+    private CorrectionResult? Blocked()
+    {
         if (_keyboard.CommandModifierHeld)
         {
             _logger.LogInformation("Correction skipped: a modifier key is held");
-            return false;
+            return CorrectionResult.UserBusy;
         }
 
         if (!_focus.StillFocused(_currentFocus()))
         {
             _logger.LogInformation("Correction skipped: focus moved to another control");
-            return false;
+            return CorrectionResult.Refused;
         }
 
-        if (!WaitUntil(() => !_keyboard.ShiftHeld))
+        if (_keyboard.ShiftHeld)
         {
             _logger.LogInformation("Correction skipped: Shift is held");
-            return false;
+            return CorrectionResult.UserBusy;
         }
 
+        // Keys typed meanwhile are already on their way to the app, ahead of our Backspaces.
         if (_typeAhead.UserTypedAhead)
         {
             _logger.LogInformation("Correction skipped: typing continued before it could be applied");
-            return false;
+            return CorrectionResult.UserBusy;
         }
 
-        // Where the text can be read, take what the app already did (its own accents, a sentence-start
-        // capital) and only fix the rest; any other difference means the text isn't ours to touch.
-        if (_textVerifier.ReadBeforeCaret(text.Length) is { } screen)
+        return null;
+    }
+
+    /// <summary>
+    /// Reads the screen, again every few milliseconds while the answer is not
+    /// <paramref name="settled"/>, until <see cref="ScreenLag"/> is over or the user types on.
+    /// </summary>
+    private T ReadScreen<T>(Func<T> read, Func<T, bool> settled)
+    {
+        var clock = Stopwatch.StartNew();
+        while (true)
         {
-            if (Focus.UiaTextVerifier.Reconcile(screen, text, replacement) is not { } onScreen)
+            var answer = read();
+            if (settled(answer) || _typeAhead.UserTypedAhead || clock.Elapsed + ScreenPollInterval > ScreenLag)
             {
-                _logger.LogInformation("Correction skipped: the text before the caret is not what was typed");
-                return false;
+                return answer;
             }
 
-            (text, replacement) = onScreen;
+            Thread.Sleep(ScreenPollInterval);
         }
+    }
 
-        var layout = _layouts.CurrentLayout();
-        var inputs = RetouchInputs(text, replacement, layout is { } lang ? _maps(lang) : null, _keyboard.CapsLockOn, _scanCode);
-        var sent = SendHoldingUserKeys(inputs);
-        if (sent != inputs.Length)
+    /// <summary>The text before the caret isn't what was typed: because the user typed on, or something changed it.</summary>
+    private CorrectionResult TextDiffers()
+    {
+        if (Blocked() is { } blocked)
         {
-            _logger.LogWarning("SendInput delivered {Sent} of {Total} events (error {Error})", sent, inputs.Length, Marshal.GetLastPInvokeError());
-            return false;
+            return blocked;
         }
 
-        return true;
+        _logger.LogInformation("Correction skipped: the text before the caret is not what was typed");
+        return CorrectionResult.Refused;
     }
 
     /// <summary>
@@ -291,14 +306,32 @@ public sealed class Corrector : ICorrectionOutput
     /// Sends the batch while the hook holds back the user's keys (with our hook installed,
     /// SendInput is not atomic: a key pressed meanwhile would land inside the correction), then
     /// replays the held keys in the order they were pressed.
+    /// <para>
+    /// The guards are checked one last time once holding has begun: the layout switch and reading
+    /// the screen take time. A key pressed before that is seen here (the hook counts it before
+    /// it lets it through); a key pressed after it is held. None can slip in between.
+    /// </para>
     /// </summary>
-    private uint SendHoldingUserKeys(INPUT[] inputs)
+    private CorrectionResult Send(INPUT[] inputs)
     {
         _hold.Begin();
         var held = 0;
         try
         {
-            return _sender.Send(inputs);
+            if (Blocked() is { } blocked)
+            {
+                return blocked;
+            }
+
+            var sent = _sender.Send(inputs);
+            if (sent != inputs.Length)
+            {
+                // Typically UIPI: the target runs elevated and we don't.
+                _logger.LogWarning("SendInput delivered {Sent} of {Total} events (error {Error})", sent, inputs.Length, Marshal.GetLastPInvokeError());
+                return CorrectionResult.Refused;
+            }
+
+            return CorrectionResult.Applied;
         }
         finally
         {

@@ -16,10 +16,12 @@ public class NoTextInLogsTests(LanguageDataFixture data)
         sim.TypeIn(Lang.English, " den ");             // kept, then converted by hotkey, then undone
         sim.Session.ConvertLastWord();
         sim.Backspace();
+        sim.RefuseNextReplacements = 1;                 // a correction a guard refused
+        sim.TypeIn(Lang.Greek, " ςορλδ ");
         sim.Replacements.Should().BeGreaterThan(3, "the run must exercise the replacement and undo log paths");
 
         var log = sim.Logger.AllOutput;
-        log.Should().Contain("Replacement made").And.Contain("reverted").And.Contain("converted by hotkey");
+        log.Should().Contain("Replacement made").And.Contain("reverted").And.Contain("converted by hotkey").And.Contain("Replacement not applied");
 
         var words = typed.Split(' ', '@', '.').Concat(produced).Append("τηινγ").Append("thing").Append("den").Append("δεν")
             .Where(w => w.Length >= 2);

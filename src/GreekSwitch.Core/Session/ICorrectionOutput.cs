@@ -1,5 +1,23 @@
 ﻿namespace GreekSwitch.Core.Session;
 
+/// <summary>What became of a correction. Unless it was applied, nothing was typed.</summary>
+public enum CorrectionResult
+{
+    Applied,
+
+    /// <summary>
+    /// Skipped because the user is still typing (another key, or a modifier held). The text is as
+    /// it was typed, so it can still be corrected together with the next word.
+    /// </summary>
+    UserBusy,
+
+    /// <summary>
+    /// Skipped or blocked for any other reason: focus moved, another tool changed the text, the
+    /// layout switch or the input was refused. The text must not be touched again.
+    /// </summary>
+    Refused,
+}
+
 /// <summary>Where corrections go: SendInput on Windows, a simulated screen in tests.</summary>
 public interface ICorrectionOutput
 {
@@ -14,8 +32,7 @@ public interface ICorrectionOutput
     /// The switch must take effect before any text is typed: apps such as Windows 11 Notepad pass
     /// injected characters through the active layout, and letters it can't produce come out as spaces.
     /// </remarks>
-    /// <returns>False if nothing was typed (e.g. a modifier was held, input was blocked, or the user typed ahead).</returns>
-    bool Replace(string before, string after, Lang layout);
+    CorrectionResult Replace(string before, string after, Lang layout);
 
     /// <summary>
     /// Changes letters inside <paramref name="text"/>, the text just before the caret, so that it
@@ -24,8 +41,7 @@ public interface ICorrectionOutput
     /// doesn't change (other words, spaces, English) is never retyped, and the layout isn't
     /// switched. Implementations may check the text before the caret and refuse.
     /// </summary>
-    /// <returns>False if nothing was typed.</returns>
-    bool Retouch(string text, string replacement);
+    CorrectionResult Retouch(string text, string replacement);
 
     /// <summary>Turns Caps Lock off (after fixing an accidental Caps Lock word).</summary>
     void TurnOffCapsLock();
