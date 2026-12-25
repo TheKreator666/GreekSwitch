@@ -11,6 +11,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using GreekSwitch.Core;
+using GreekSwitch.TestSupport;
 using GreekSwitch.Windows.Layouts;
 using GreekSwitch.Windows.Native;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -51,10 +52,19 @@ internal static partial class Program
             return 2;
         }
 
-        // --matrix <work dir> [app...]: the same wrong-layout and accent cases in Notepad, Word and browsers.
-        if (args is ["--matrix", var workDir, .. var only])
+        // --matrix <work dir> [--gap=<ms between keys>] [--case=<part of a case's name>] [app...]: the
+        // same wrong-layout, accent and long mixed-language cases in Notepad, Word and browsers.
+        // 120 ms by default. Started without GREEKSWITCH_TEST_ACCEPT_INJECTED, GreekSwitch ignores
+        // the keys: a control run that shows what the app alone makes of them.
+        if (args is ["--matrix", var workDir, .. var rest])
         {
-            return Matrix.Run(workDir, only);
+            var gap = rest.FirstOrDefault(a => a.StartsWith("--gap=", StringComparison.Ordinal));
+            var only = rest.FirstOrDefault(a => a.StartsWith("--case=", StringComparison.Ordinal));
+            return Matrix.Run(
+                workDir,
+                [.. rest.Where(a => a != gap && a != only)],
+                only?["--case=".Length..] ?? "",
+                gap is null ? 120 : int.Parse(gap["--gap=".Length..], System.Globalization.CultureInfo.InvariantCulture));
         }
 
         // --append <file>: type Greek without accents at the end of an existing text file, at a
@@ -433,6 +443,47 @@ internal static partial class Program
         {
             ushort vk = c switch { ' ' => Space, ';' => 0xBA, _ => char.ToUpperInvariant(c) };
             Tap(vk, c == ' ' ? Math.Min(80, gapMs) : 30);
+            Thread.Sleep(gapMs);
+        }
+
+        Thread.Sleep(1000);
+    }
+
+    /// <summary>
+    /// Types a line of typing.tsv with the keys a person who means that text presses, whatever
+    /// layout is active. '|' before a word: they switch to the other layout there.
+    /// </summary>
+    internal static void TypeIntended(Lang start, string text, int gapMs)
+    {
+        Layouts.SwitchTo(start);
+        Thread.Sleep(500);
+        foreach (var token in text.Split(' '))
+        {
+            if (token.StartsWith('|'))
+            {
+                Thread.Sleep(500);
+                Layouts.SwitchTo((Layouts.CurrentLayout() ?? start).Other());
+                Thread.Sleep(500);
+            }
+
+            var word = token.TrimStart('|');
+            foreach (var key in Typist.Type(word, Typist.InferLayout(word)))
+            {
+                if (key.Shift)
+                {
+                    Send(Key(Shift, up: false));
+                }
+
+                Tap((ushort)key.VirtualKey, 30);
+                if (key.Shift)
+                {
+                    Send(Key(Shift, up: true));
+                }
+
+                Thread.Sleep(gapMs);
+            }
+
+            Tap(Space, Math.Min(80, gapMs));
             Thread.Sleep(gapMs);
         }
 

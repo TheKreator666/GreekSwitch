@@ -11,6 +11,8 @@
 Ο ΟΗΕ συνεδρίασε σήμερα	Ο ΟΗΕ συνεδρίασε σήμερα		acronym
 ο οηε συνεδρίασε σήμερα	ο οηε συνεδρίασε σήμερα	xfail	lowercase acronym
 
+Η Έμμα και ο Όλσον ήρθαν χθες	Η Έμμα και ο Όλσον ήρθαν χθες		accented capital: the keys also read ";Emma", ";Olson"
+
 # Office words typed in the EN layout inside Greek
 Θα σου στείλω email με το pdf	Θα σου στείλω email με το pdf
 Άνοιξε το Excel και το Teams	Άνοιξε το Excel και το Teams

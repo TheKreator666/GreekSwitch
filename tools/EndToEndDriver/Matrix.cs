@@ -12,7 +12,7 @@ internal static class Matrix
     private const string Marker = "gs-e2e";
 
     /// <summary>Physical keys, the layout active when typing starts, and what should be on screen.</summary>
-    private static readonly (string Name, Lang Layout, string Keys, string Expected)[] Cases =
+    private static readonly (string Name, Lang Layout, string Keys, string Expected)[] ShortCases =
     [
         ("English typed in the Greek layout", Lang.Greek, "container ", "container "),
         ("two English words in the Greek layout", Lang.Greek, "route survey ", "route survey "),
@@ -21,12 +21,29 @@ internal static class Matrix
         ("mixed sentence started in the English layout", Lang.English, "uelv na ftiajv ena application poy ua kanei prajeiw ", "θέλω να φτιάξω ένα application που θα κάνει πράξεις "),
     ];
 
+    /// <summary>One thing to type, and what should be on screen after it.</summary>
+    private sealed record Case(string Name, Action<int> Type, string Expected);
+
+    private static readonly Case[] Cases =
+    [
+        .. ShortCases.Select(c => new Case(c.Name, gap => Program.Type(c.Layout, c.Keys, gap), c.Expected)),
+        .. File.ReadLines(Path.Combine(AppContext.BaseDirectory, "typing.tsv"))
+            .Where(l => l.Length > 0 && l[0] != '#')
+            .Select(l => l.Split('\t'))
+            .Select((c, i) => new Case(
+                $"long sentence {i + 1} ({c[2]})",
+                gap => Program.TypeIntended(c[0] == "GR" ? Lang.Greek : Lang.English, c[1], gap),
+                c[1].Replace("|", "", StringComparison.Ordinal))),
+    ];
+
     /// <param name="ProcessName">The app's process: a window of its own that takes focus (an extension page,
     /// a start-up prompt) is the app's business, not the user's, so the case is retried.</param>
     private sealed record Target(string Name, string ProcessName, Func<Process?> Start, Func<string?> Refuse);
 
     /// <param name="only">Names to run (e.g. "Chrome"), matched against the start of each target's name; empty runs all.</param>
-    public static int Run(string workDir, string[] only)
+    /// <param name="caseName">Part of the names of the cases to run; empty runs all.</param>
+    /// <param name="gapMs">Pause between keys.</param>
+    public static int Run(string workDir, string[] only, string caseName, int gapMs)
     {
         if (MarkerWindows().Count > 0)
         {
@@ -34,6 +51,7 @@ internal static class Matrix
             return 2;
         }
 
+        var cases = Cases.Where(c => c.Name.Contains(caseName, StringComparison.OrdinalIgnoreCase)).ToList();
         Directory.CreateDirectory(workDir);
         var text = Path.Combine(workDir, Marker + ".txt");
         var rtf = Path.Combine(workDir, Marker + ".rtf");
@@ -61,7 +79,7 @@ internal static class Matrix
                     : Process.GetProcessesByName("WINWORD").Length > 0 ? "Word is already open: close it to include Word" : null),
             new("Edge, textarea", "msedge", () => Process.Start(edge!, $"--user-data-dir={Quote(Profile("edge"))} {BrowserFlags} {Quote(textarea)}"), () => edge is null ? "not installed" : null),
             new("Chrome, contenteditable", "chrome", () => Process.Start(chrome!, $"--user-data-dir={Quote(Profile("chrome"))} {BrowserFlags} {Quote(editable)}"), () => chrome is null ? "not installed" : null),
-            new("Firefox, textarea", "firefox", () => Process.Start(firefox!, $"-no-remote -profile {Quote(Profile("firefox"))} {Quote(textarea)}"), () => firefox is null ? "not installed" : null),
+            new("Firefox, textarea", "firefox", () => Process.Start(firefox!, $"-no-remote -profile {Quote(FirefoxProfile(Profile("firefox")))} {Quote(textarea)}"), () => firefox is null ? "not installed" : null),
             new("WordCraft", "wordcraft", () => Process.Start(wordcraft!, Quote(NewDocx(wordcraft!, rtf, docx))),
                 () => wordcraft is null ? "not installed"
                     : Process.GetProcessesByName("wordcraft").Length > 0 ? "WordCraft is already open: close it to include it" : null),
@@ -97,12 +115,12 @@ internal static class Matrix
                 Program.TargetIsForeground = () => Program.ForegroundTitle().Contains(Marker, StringComparison.Ordinal);
                 Thread.Sleep(1500);
                 Program.MarkLog();
-                foreach (var (name, layout, keys, expected) in Cases)
+                foreach (var (name, type, expected) in cases)
                 {
                     string actual;
                     try
                     {
-                        actual = TypeCase(layout, keys);
+                        actual = TypeCase(type, gapMs);
                     }
                     catch (Exception e) when (Program.IsFocusLost(e) && OwnWindowInFront(target))
                     {
@@ -115,7 +133,7 @@ internal static class Matrix
                         }
 
                         _ = Program.ReadAndClearText();
-                        actual = TypeCase(layout, keys);
+                        actual = TypeCase(type, gapMs);
                     }
 
                     // Each case starts an empty document: word processors capitalise the first word.
@@ -123,7 +141,7 @@ internal static class Matrix
                     Program.Expect($"{target.Name}: {name}", actual, want.TrimEnd());
                 }
 
-                summary.Add($"{target.Name}: {Cases.Length - (Program.Failures - failuresBefore)}/{Cases.Length} OK");
+                summary.Add($"{target.Name}: {cases.Count - (Program.Failures - failuresBefore)}/{cases.Count} OK");
             }
             catch (Exception e) when (Program.IsFocusLost(e))
             {
@@ -146,9 +164,9 @@ internal static class Matrix
         return Program.Failures == 0 && !stopped ? 0 : 1; // an interrupted run is not a pass
     }
 
-    private static string TypeCase(Lang layout, string keys)
+    private static string TypeCase(Action<int> type, int gapMs)
     {
-        Program.Type(layout, keys, 120);
+        type(gapMs);
         Thread.Sleep(1500); // a pause: accents are added now
         return Program.ReadAndClearText().Replace("\r\n", "\n").TrimEnd(); // the expected text is trimmed too
     }
@@ -258,6 +276,22 @@ internal static class Matrix
         using var convert = Process.Start(new ProcessStartInfo(cli) { ArgumentList = { "convert", rtf, docx }, UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true })!;
         convert.WaitForExit(30_000);
         return docx;
+    }
+
+    /// <summary>
+    /// Firefox shows a welcome and terms-of-use screen over the page in a new profile, and the keys
+    /// then never reach the test page. Turned off in the throwaway profile only.
+    /// </summary>
+    private static string FirefoxProfile(string profile)
+    {
+        File.WriteAllLines(Path.Combine(profile, "user.js"),
+        [
+            "user_pref(\"browser.aboutwelcome.enabled\", false);",
+            "user_pref(\"browser.preonboarding.enabled\", false);",
+            "user_pref(\"termsofuse.bypassNotification\", true);",
+            "user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);",
+        ]);
+        return profile;
     }
 
     private static string Quote(string path) => $"\"{path}\"";

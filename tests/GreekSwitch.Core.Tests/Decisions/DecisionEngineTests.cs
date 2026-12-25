@@ -42,6 +42,26 @@ public class DecisionEngineTests
             new Replace("den", "δεν", Lang.English, Lang.Greek, ReplaceReason.FrequencyInContext));
     }
 
+    [Theory]
+    [InlineData("Έμμα", "Emma")]   // the keys also read ";Emma"
+    [InlineData("Όλσον", "Olson")]
+    public void Greek_word_with_an_accented_letter_is_never_read_as_english(string greek, string english)
+    {
+        _dictionary.Add(Lang.English, english);
+        _engine.SeedContext(Lang.English);
+
+        Decide(greek, Lang.Greek).Should().BeOfType<Keep>();
+    }
+
+    [Fact]
+    public void English_word_followed_by_a_semicolon_is_still_corrected()
+    {
+        _dictionary.Add(Lang.English, "hello");
+
+        _engine.Decide(Typist.Type("hello;", Lang.English), Lang.Greek).Should().BeOfType<Replace>()
+            .Which.Text.Should().Be("hello;");
+    }
+
     [Fact]
     public void Both_words_without_context_are_kept()
     {

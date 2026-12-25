@@ -43,7 +43,11 @@ public sealed class EvaluationData : ILanguageData
 
     /// <summary>Sampled Tatoeba sentences: id and text.</summary>
     public static IReadOnlyList<(string Id, string Text)> Sentences(Lang lang) =>
-        File.ReadLines(DataPath(lang == Lang.Greek ? "sentences.el.tsv" : "sentences.en.tsv"))
+        Sentences(lang == Lang.Greek ? "sentences.el.tsv" : "sentences.en.tsv");
+
+    /// <summary>Sentences of a data file ("id TAB text" per line).</summary>
+    public static IReadOnlyList<(string Id, string Text)> Sentences(string file) =>
+        File.ReadLines(DataPath(file))
             .Where(l => l.Length > 0 && l[0] != '#')
             .Select(l => l.Split('\t', 2))
             .Select(p => (p[0], p[1]))

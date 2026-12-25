@@ -7,7 +7,8 @@ namespace GreekSwitch.Core.Decisions;
 
 /// <summary>
 /// Decides whether a completed word was typed in the wrong layout. Rules, in order:
-/// 1. code-like words are kept; 2. never-convert words are kept; 2b. if both readings are words
+/// 1. code-like words are kept; 2. never-convert words are kept; 2a. Greek words with a typed
+/// accent on a letter are kept; 2b. if both readings are words
 /// (and there are 2+ keys), replace only when context favours the other language and the other
 /// reading is far more frequent; 3. short words are kept unless the alternative is a common word,
 /// the current reading isn't a word, and context agrees; 4. replace if the current reading isn't a word but
@@ -146,6 +147,13 @@ public sealed class DecisionEngine
         var alternativeScore = _scorer.Score(alternative, alternativeLayout, context, options);
         var alternativeIsBetterWord = alternativeScore.IsWord && !currentScore.IsWord;
 
+        // An accent typed on a letter is proof of Greek: the same keys read ";Emma" for "Έμμα", and
+        // no English word has the accent key before a letter. (At the end it can be a real ';'.)
+        if (currentLayout == Lang.Greek && HasSemicolonBeforeLetter(alternative))
+        {
+            return KeepWord(KeepReason.Plausible, currentScore, context, record);
+        }
+
         // Both readings are words ("den"/"δεν", "toy"/"του"): the dictionary can't decide, so
         // take the far more frequent one, but only when the surrounding words agree.
         if (keys.Count >= 2 && currentScore.IsWord && alternativeScore.IsWord
@@ -212,6 +220,19 @@ public sealed class DecisionEngine
 
     private static string InvertCase(string text) =>
         string.Concat(text.Select(c => char.IsUpper(c) ? char.ToLowerInvariant(c) : char.IsLower(c) ? char.ToUpperInvariant(c) : c));
+
+    private static bool HasSemicolonBeforeLetter(string english)
+    {
+        for (var i = 1; i < english.Length; i++)
+        {
+            if (english[i - 1] is ';' or ':' && char.IsLetter(english[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static bool IsCamelCase(string text)
     {

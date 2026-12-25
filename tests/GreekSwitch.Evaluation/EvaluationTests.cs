@@ -18,7 +18,7 @@ public class EvaluationTests(EvaluationData data, ITestOutputHelper output)
     [Fact]
     public void False_positive_rates_do_not_rise_above_the_baseline()
     {
-        IReadOnlyList<Tally> tallies = [.. Evaluator.Run(data), .. LoanwordEvaluator.Run(data, data.Phonetic)];
+        IReadOnlyList<Tally> tallies = [.. Evaluator.Run(data), .. MixedSentences.Run(data), .. LoanwordEvaluator.Run(data, data.Phonetic)];
         var table = Tally.Table(tallies);
         output.WriteLine(table);
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "evaluation-report.md"), table);

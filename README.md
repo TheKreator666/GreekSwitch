@@ -248,8 +248,9 @@ text. A unit test enforces this.
 
 - **Typing very fast right after a word.** A correction needs roughly 60–70 ms: the layout
   switch, the settle pause, then the keys. If you type another letter before it's sent, the
-  correction is skipped (and logged) so its Backspaces can't delete your new letter, and the
-  word stays as typed. In end-to-end tests at normal typing speed (~150 ms between keys) every
+  correction is skipped (and logged) so its Backspaces can't delete your new letter. The
+  word stays as typed until the next correction, which fixes it too if it can (up to three
+  earlier words, separated only by spaces). In end-to-end tests at normal typing speed (~150 ms between keys) every
   correction landed.
 - **If a correction comes out in the wrong layout** (an app that applies layout switches more
   slowly than Notepad), raise `layoutSwitchSettleMs` in `settings.json`. Values much above
@@ -420,6 +421,12 @@ differ (each difference is logged).
 - Latin-script words Greeks type on purpose (`email`, `pdf`, `Teams`, `tv`…) inside Greek text;
 - 400 real sentences per language, typed as if the user forgot to switch layout from a random
   word on, with the app's layout switches applied to the following words;
+- long sentences where the language changes between words: about 300 real ones (Greek with English
+  terms, English with Greek words) and 40 hand-written office ones, typed by someone who switches
+  layout correctly, someone who never switches, and someone who presses the layout hotkey at
+  random. The Greek and English sentences are also joined into long ones for the random typist;
+- `Data/typing.tsv`: long sentences that must come out exactly as written. The live test
+  (`tools/EndToEndDriver --matrix`) types the same file into real apps;
 - the loanword detector (milestone 15): how often it would show a suggestion on ordinary Greek
   (the whole frequency-weighted Greek list, and the Greek sentences: the nuisance rate, gated
   like the false positives), how often tier 2 would replace ordinary Greek, and how many of the
@@ -435,7 +442,8 @@ with the before/after numbers.
 
 Data sources: word frequencies from **wordfreq** (data CC BY-SA 4.0), exported by
 `tools/FrequencyExport/export_wordfreq.py` into `data/frequency/`; sentences from **Tatoeba**
-(CC BY 2.0 FR), sampled by `tools/FrequencyExport/sample_tatoeba.py`. See THIRD_PARTY_NOTICES.md.
+(CC BY 2.0 FR), sampled by `tools/FrequencyExport/sample_tatoeba.py`; mixed sentences from
+**Wikipedia** (CC BY-SA 4.0) and Tatoeba, collected by `tools/FrequencyExport/sample_mixed.py`. See THIRD_PARTY_NOTICES.md.
 
 ## Licenses
 
