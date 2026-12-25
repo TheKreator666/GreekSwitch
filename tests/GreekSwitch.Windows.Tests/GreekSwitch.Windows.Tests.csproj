@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\GreekSwitch.Windows\GreekSwitch.Windows.csproj" />
+    <ProjectReference Include="..\GreekSwitch.TestSupport\GreekSwitch.TestSupport.csproj" />
   </ItemGroup>
 
 </Project>

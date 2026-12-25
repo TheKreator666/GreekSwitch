@@ -24,13 +24,12 @@ public sealed class CorrectionWorker
     private readonly TypingSession _session;
     private readonly DecisionEngine _engine;
     private readonly ILayoutSwitcher _layouts;
-    private readonly IPasswordFieldDetector _passwords;
     private readonly ICorrectionPolicy _policy;
     private static readonly TimeSpan PasswordCheckTimeout = TimeSpan.FromSeconds(3);
 
     private readonly ILogger _logger;
-    private readonly UiaThread _uia;
     private readonly PasswordGate _gate = new();
+    private readonly PasswordQuery _query;
     private readonly IInputSender _sender;
     private bool _excluded;
     private readonly MissedKeys _missed = new();
@@ -47,12 +46,11 @@ public sealed class CorrectionWorker
         IInputSender? sender = null)
     {
         _sender = sender ?? new Win32InputSender();
-        _uia = uia;
+        _query = new PasswordQuery(() => uia.RunAsync(passwords.CheckFocused, PasswordCheckTimeout));
         _monitor = monitor;
         _session = session;
         _engine = engine;
         _layouts = layouts;
-        _passwords = passwords;
         _policy = policy;
         _logger = logger;
     }
@@ -130,7 +128,7 @@ public sealed class CorrectionWorker
                 Refocus(_gate.Current);
                 break;
             case InputEventKind.PasswordChecked:
-                OnPasswordChecked(new FocusKey(input.Window, input.ChildId), input.Check);
+                OnPasswordChecked(input.CheckId, input.Check);
                 break;
             case InputEventKind.SessionReset:
                 _session.Reset();
@@ -234,8 +232,9 @@ public sealed class CorrectionWorker
     {
         if (_gate.OnFocus(key, wouldCapture: _policy.IsActive && !_excluded))
         {
-            _ = _uia.RunAsync(_passwords.CheckFocused, PasswordCheckTimeout).ContinueWith(
-                t => _monitor.Post(InputEvent.PasswordChecked(key, t.Result.Answered ? t.Result.Value : null)),
+            var checkId = _gate.CheckId;
+            _ = _query.AskAsync(() => _gate.CheckId == checkId).ContinueWith(
+                t => _monitor.Post(InputEvent.PasswordChecked(checkId, t.Result)),
                 CancellationToken.None,
                 TaskContinuationOptions.OnlyOnRanToCompletion,
                 TaskScheduler.Default);
@@ -244,17 +243,19 @@ public sealed class CorrectionWorker
         UpdateCapture();
     }
 
-    private void OnPasswordChecked(FocusKey key, PasswordCheck? check)
+    private void OnPasswordChecked(long checkId, PasswordCheck? check)
     {
-        if (check is null)
+        if (!_gate.OnAnswer(checkId, check))
         {
-            _logger.LogWarning("Password-field check timed out; staying passive in this field");
+            return; // out of date: focus has moved since
         }
 
-        if (_gate.OnAnswer(key, check))
+        if (check is null)
         {
-            UpdateCapture();
+            _logger.LogWarning("Password-field check got no answer; staying passive in this field");
         }
+
+        UpdateCapture();
     }
 
     private void UpdateCapture()

@@ -41,9 +41,9 @@ public class PasswordFieldDetectorTests
             ready.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("the test window should open");
             var detector = new PasswordFieldDetector();
 
-            detector.CheckWindow(password).IsPassword.Should().BeTrue();
-            detector.CheckWindow(plain).IsPassword.Should().BeFalse();
-            detector.CheckWindow(plain).NativeWindow.Should().Be(plain, "a native control reports its own window");
+            detector.CheckWindow(password)!.Value.IsPassword.Should().BeTrue();
+            detector.CheckWindow(plain)!.Value.IsPassword.Should().BeFalse();
+            detector.CheckWindow(plain)!.Value.NativeWindow.Should().Be(plain, "a native control reports its own window");
 
             using var uia = new UiaThread();
             var verifier = new UiaTextVerifier(uia, TimeSpan.FromSeconds(5));
@@ -67,6 +67,13 @@ public class PasswordFieldDetectorTests
     public void Querying_the_focused_element_does_not_throw()
     {
         new PasswordFieldDetector().Invoking(d => d.CheckFocused()).Should().NotThrow();
+    }
+
+    [Fact]
+    public void A_failed_check_is_unknown_not_a_plain_field()
+    {
+        // No such window: UI Automation fails, as it does for an element that has just gone.
+        new PasswordFieldDetector().CheckWindow(0x7FFFFFF0).Should().BeNull();
     }
 
     private sealed class BackgroundForm : Form

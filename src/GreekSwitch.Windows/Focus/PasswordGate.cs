@@ -14,13 +14,15 @@ public readonly record struct PasswordCheck(bool IsPassword, nint NativeWindow);
 /// it never does. Answers are cached per window only when they are provably about that window's
 /// own control (a native control, child id 0). Browsers and Electron apps reuse one window for
 /// every field on a page, so caching there could let a "not a password" answer for one field
-/// unblock a password field later.
+/// unblock a password field later. For the same reason each check has its own number, and only
+/// the answer to the newest one counts: two fields in a row can report the same window and child id.
 /// </summary>
 public sealed class PasswordGate
 {
     private const int MaxCached = 512;
 
     private readonly Dictionary<nint, bool> _cache = [];
+    private long _checkId;
 
     /// <summary>The element that has focus now.</summary>
     public FocusKey Current { get; private set; }
@@ -32,13 +34,20 @@ public sealed class PasswordGate
     public bool Pending { get; private set; } = true;
 
     /// <summary>
+    /// The number of the newest check; every focus change makes earlier ones out of date. Safe to
+    /// read from any thread.
+    /// </summary>
+    public long CheckId => Volatile.Read(ref _checkId);
+
+    /// <summary>
     /// Focus moved to <paramref name="key"/>. Returns true if a UI Automation check must be
-    /// started (the gate is then blocked until <see cref="OnAnswer"/>).
+    /// started for <see cref="CheckId"/> (the gate is then blocked until <see cref="OnAnswer"/>).
     /// </summary>
     /// <param name="wouldCapture">Capture would be on apart from password boxes (enabled, not paused, not excluded).</param>
     public bool OnFocus(FocusKey key, bool wouldCapture)
     {
         Current = key;
+        Volatile.Write(ref _checkId, _checkId + 1);
         if (!wouldCapture)
         {
             Blocked = false; // capture is off anyway; nothing to protect, nothing to query
@@ -59,11 +68,18 @@ public sealed class PasswordGate
     }
 
     /// <summary>
-    /// UI Automation answered (or timed out, <paramref name="check"/> null) for <paramref name="key"/>.
-    /// Returns true if the blocked state may have changed.
+    /// UI Automation answered check <paramref name="checkId"/>, or gave no answer
+    /// (<paramref name="check"/> null: it timed out or kept failing). An answer to any check but
+    /// the newest is ignored. Returns true if the blocked state may have changed.
     /// </summary>
-    public bool OnAnswer(FocusKey key, PasswordCheck? check)
+    public bool OnAnswer(long checkId, PasswordCheck? check)
     {
+        if (checkId != _checkId)
+        {
+            return false; // focus has moved since; a check for the new element is under way
+        }
+
+        var key = Current;
         if (check is { } answer && key.ChildId == 0 && answer.NativeWindow == key.Window && key.Window != 0)
         {
             if (_cache.Count >= MaxCached)
@@ -74,12 +90,7 @@ public sealed class PasswordGate
             _cache[key.Window] = answer.IsPassword;
         }
 
-        if (key != Current)
-        {
-            return false; // focus has moved on; a check for the new element is under way
-        }
-
-        Blocked = check is not { IsPassword: false }; // a timeout keeps it closed
+        Blocked = check is not { IsPassword: false }; // no answer keeps it closed
         Pending = false;
         return true;
     }

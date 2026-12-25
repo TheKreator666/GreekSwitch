@@ -18,7 +18,7 @@ page explains what it captures, what it doesn't, and why.
 | Which control had keyboard focus for each key (a window handle) | So a correction is only typed into the control the word was typed into | Memory only |
 | That a mouse button was pressed (not where) | A click may move the caret, so the word is forgotten | Nowhere; it only clears the buffer |
 | The foreground app's executable name (e.g. `notepad.exe`) | To honour the exclusion list | Memory only |
-| Whether the focused control is a password field (UI Automation, on a separate thread; capture stays off until it answers) | To go passive in password fields | Memory only |
+| Whether the focused control is a password field (UI Automation, on a separate thread; capture stays off until it answers for the field that has focus now, and stays off if the check times out or keeps failing) | To go passive in password fields | Memory only |
 | Right before a correction: the characters just before the caret in the focused control, as many as the correction will delete (UI Automation TextPattern, where the control supports it) | To check that no other tool (AutoCorrect, text suggestions, Grammarly) changed the word since it was typed; if it did, the correction is skipped | Compared with the expected text, then dropped. Never stored or logged. |
 
 While GreekSwitch is disabled, paused, in an excluded app, or in a password field, the hook

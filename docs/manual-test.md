@@ -131,6 +131,10 @@ Notepad drops keys that arrive while it rewrites a word, ours included (README, 
       Settings dialog is readable on both.
 - [ ] **Password field, fail closed:** click into a password field and type immediately.
       Nothing is corrected, even in the first moment before UI Automation answers.
+- [ ] **Text field, then password field:** in a browser login form, Tab quickly from the user name to
+      the password and type at once. Nothing is corrected in the password.
+- [ ] **Normal fields aren't blocked:** after typing in the usual apps, the log has no
+      `Password-field check got no answer` lines.
 - [ ] **Lock and unlock** (Win+L): no word typed before locking is corrected after unlocking.
 - [ ] **Sleep and resume:** after resuming, corrections still work (the log shows
       `Resumed from sleep: reinstalling hooks`).
