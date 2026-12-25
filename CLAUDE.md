@@ -112,7 +112,11 @@ TypingSession: KeyClassifier → WordBuffer (VK codes) → at a delimiter: Decis
 - Switch the layout *before* typing, and type **real keys** of the target layout (`KeyPlanner`).
   Unicode injection is only the fallback; Windows 11 Notepad mangles it right after a switch.
 - Never retype Enter or Tab into a terminal or IDE (`CommandWindows`).
-- The OS layout wins over `StaticLayouts` (`LayoutVerifier`); tests use the static maps.
+- The OS layout wins over `StaticLayouts` (`LayoutVerifier`); tests use the static maps. A difference
+  counts only when three readings in a row agree (`LayoutComparer.VerifySettled`): Windows shares the
+  pending dead key between programs, so a single reading can be disturbed (`έ` read as `ε`).
+- A password check that fails, times out or was asked before the last focus change never turns
+  capture on (`PasswordGate.CheckId`, `PasswordQuery`).
 - Run as a standard user (`asInvoker`); never request elevation, open ports, pipes or other endpoints.
 
 **Decision quality**
@@ -135,6 +139,11 @@ sentences per language. (An earlier Python port gave 0.03% / 68% / 70% / 72% / 8
 | English typed in the GR layout: corrected (no context / English context) | 71.8% / 84.5% | 73.1% / 89.6% |
 | Sentences, Greek: wrong-layout words corrected / correct words wrongly changed | 73.8% / 0.05% | 83.2% / 0.04%; 86.6% after M11 |
 | Sentences, English: wrong-layout words corrected / correct words wrongly changed | 78.5% / 0.43% | 83.2% / 0.43% (names: `Sami`, `Rima`); 85.6% after M11 |
+
+After the name, acronym-plural and elision rules (2026-12-25), correct words wrongly changed:
+Greek sentences 0.04→0.00%, English sentences 0.43→0.08%, mixed sentences 0.39→0.29%, 0.15→0.09%,
+0.24→0.14%, 0.35→0.21%. Cost: a capitalised Greek word typed without its accent in the EN layout is
+corrected 96.5% of the time instead of 99.0%.
 
 Word-level rows type a name capitalised when its only dictionary entry is capitalised (from 10b
 on; the lowercase frequency lists otherwise overstate false positives).

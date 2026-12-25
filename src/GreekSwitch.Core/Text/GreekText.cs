@@ -53,6 +53,64 @@ public static class GreekText
         return false;
     }
 
+    /// <summary>
+    /// True for a word cut off before a vowel: στ' αλήθεια, απ' όλα. Only the forms whose keys
+    /// aren't an English word in quotes (αλλ' is also all').
+    /// </summary>
+    public static bool IsElision(string text) =>
+        text.Length > 1 && text[^1] is '\'' or '’'
+        && StripDiacritics(text[..^1]).ToLowerInvariant() is "στ" or "απ" or "αφ" or "εφ" or "επ" or "υπ" or "κατ" or "καθ" or "παρ" or "δι" or "γι";
+
+    /// <summary>True if an accent mark stands alone before a letter ("΅απ"): it couldn't combine, so this isn't Greek.</summary>
+    public static bool HasLooseAccent(string text)
+    {
+        for (var i = 1; i < text.Length; i++)
+        {
+            if (text[i - 1] is '΅' or '΄' or '¨' && char.IsLetter(text[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>True for a word with two or more syllables and no accent; Greek always writes one there.</summary>
+    public static bool LacksAccent(string text)
+    {
+        if (StripDiacritics(text) != text)
+        {
+            return false;
+        }
+
+        var syllables = 0;
+        var lower = text.ToLowerInvariant();
+        for (var i = 0; i < lower.Length; i++)
+        {
+            if (!IsVowel(lower[i]))
+            {
+                continue;
+            }
+
+            syllables++;
+            var start = i;
+            if (i + 1 < lower.Length && lower.AsSpan(i, 2) is "αι" or "ει" or "οι" or "υι" or "ου" or "αυ" or "ευ" or "ηυ")
+            {
+                i++; // one sound
+            }
+
+            // An i sound glides into the next vowel: για, μια, ποιος, γεια, δυο are one syllable.
+            if (i + 1 < lower.Length && IsVowel(lower[i + 1]) && lower[start..(i + 1)] is "ι" or "ει" or "οι" or "υ")
+            {
+                i += i + 2 < lower.Length && lower.AsSpan(i + 1, 2) is "αι" or "ει" or "οι" or "ου" ? 2 : 1;
+            }
+        }
+
+        return syllables >= 2;
+
+        static bool IsVowel(char c) => c is 'α' or 'ε' or 'η' or 'ι' or 'ο' or 'υ' or 'ω';
+    }
+
     /// <summary>Removes tonos and dialytika (ά → α, ϊ → ι, ΰ → υ). Other characters are untouched.</summary>
     public static string StripDiacritics(string text)
     {

@@ -8,7 +8,8 @@ namespace GreekSwitch.Core.Decisions;
 /// <summary>
 /// Decides whether a completed word was typed in the wrong layout. Rules, in order:
 /// 1. code-like words are kept; 2. never-convert words are kept; 2a. Greek words with a typed
-/// accent on a letter are kept; 2b. if both readings are words
+/// accent on a letter or a cut-off ending (στ'), acronym plurals (APIs) and names whose Greek
+/// reading lacks its accent are kept; 2b. if both readings are words
 /// (and there are 2+ keys), replace only when context favours the other language and the other
 /// reading is far more frequent; 3. short words are kept unless the alternative is a common word,
 /// the current reading isn't a word, and context agrees; 4. replace if the current reading isn't a word but
@@ -154,6 +155,20 @@ public sealed class DecisionEngine
             return KeepWord(KeepReason.Plausible, currentScore, context, record);
         }
 
+        // Spelling that only makes sense in the language it was typed in.
+        if (currentLayout == Lang.Greek ? GreekText.IsElision(current) : IsAcronymPlural(current) || GreekText.HasLooseAccent(alternative))
+        {
+            return KeepWord(KeepReason.Plausible, currentScore, context, record);
+        }
+
+        // A capitalised word that would be Greek only with an accent the user didn't type, and that
+        // looks at least as English, is a name: "Bash" (Βάση), "Basta" (Βάστα), "Resto" (Ρέστο).
+        if (currentLayout == Lang.English && IsCapitalised(current) && GreekText.LacksAccent(alternative)
+            && currentScore.LogProb >= alternativeScore.LogProb && alternativeScore.Zipf < options.NameMaxZipf)
+        {
+            return KeepWord(KeepReason.Plausible, currentScore, context, record);
+        }
+
         // Both readings are words ("den"/"δεν", "toy"/"του"): the dictionary can't decide, so
         // take the far more frequent one, but only when the surrounding words agree.
         if (keys.Count >= 2 && currentScore.IsWord && alternativeScore.IsWord
@@ -232,6 +247,19 @@ public sealed class DecisionEngine
         }
 
         return false;
+    }
+
+    /// <summary>"APIs", "PDFs": capitals and a plural s. In Greek it would read ΑΠΙς, which nobody writes.</summary>
+    private static bool IsAcronymPlural(string english)
+    {
+        var word = Scorer.LexicalCore(english);
+        return word.Length >= 3 && word[^1] == 's' && word[..^1].All(char.IsUpper);
+    }
+
+    private static bool IsCapitalised(string text)
+    {
+        var word = Scorer.LexicalCore(text);
+        return word.Length >= 2 && char.IsUpper(word[0]) && !word.Skip(1).Any(char.IsUpper);
     }
 
     private static bool IsCamelCase(string text)

@@ -35,6 +35,12 @@ public sealed record ScoringOptions
     public double ShortWordMinZipf { get; init; } = 5.0;
 
     /// <summary>
+    /// A capitalised word whose Greek reading lacks its accent is taken for a name ("Bash", not
+    /// "Βάση") unless the Greek word is at least this common ("Oti" is "Ότι").
+    /// </summary>
+    public double NameMaxZipf { get; init; } = 5.5;
+
+    /// <summary>
     /// Fix words typed with Caps Lock on by accident ("hELLO" → "Hello") and turn Caps Lock off.
     /// Off by default.
     /// </summary>

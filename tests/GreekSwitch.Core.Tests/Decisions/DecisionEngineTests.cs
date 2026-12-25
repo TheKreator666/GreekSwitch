@@ -53,6 +53,50 @@ public class DecisionEngineTests
         Decide(greek, Lang.Greek).Should().BeOfType<Keep>();
     }
 
+    [Theory]
+    [InlineData("Bash", "βαση")]
+    [InlineData("Basta", "βαστα")]
+    [InlineData("APIs", "απις")]
+    [InlineData("Wap", "απ")]
+    public void English_spelling_or_a_name_is_not_read_as_greek(string english, string greek)
+    {
+        _dictionary.Add(Lang.Greek, greek);
+        _engine.SeedContext(Lang.Greek);
+
+        Decide(english, Lang.English).Should().BeOfType<Keep>();
+    }
+
+    [Theory]
+    [InlineData("bash", "βαση")]    // not capitalised: no sign of a name
+    [InlineData("Gia", "Για")]      // one syllable: Greek writes no accent
+    [InlineData("B;ash", "Βάση")]   // the accent was typed
+    public void Greek_that_only_resembles_a_name_is_still_corrected(string typed, string greek)
+    {
+        _dictionary.Add(Lang.Greek, greek);
+        _frequency.Set(Lang.Greek, greek, 6.0);
+        _engine.SeedContext(Lang.Greek);
+
+        Decide(typed, Lang.English).Should().BeOfType<Replace>();
+    }
+
+    [Fact]
+    public void A_very_common_greek_word_without_its_accent_is_not_taken_for_a_name()
+    {
+        _dictionary.Add(Lang.Greek, "ότι");
+        _frequency.Set(Lang.Greek, "Οτι", 6.5);
+
+        Decide("Oti", Lang.English).Should().BeOfType<Replace>();
+    }
+
+    [Fact]
+    public void Greek_word_cut_off_before_a_vowel_is_kept()
+    {
+        _dictionary.Add(Lang.English, "St");
+        _engine.SeedContext(Lang.English);
+
+        Decide("Στ'", Lang.Greek).Should().BeOfType<Keep>();
+    }
+
     [Fact]
     public void English_word_followed_by_a_semicolon_is_still_corrected()
     {

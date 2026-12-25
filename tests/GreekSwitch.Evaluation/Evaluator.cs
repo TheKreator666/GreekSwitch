@@ -1,5 +1,6 @@
 using GreekSwitch.Core;
 using GreekSwitch.Core.Decisions;
+using GreekSwitch.Core.Text;
 using GreekSwitch.Evaluation.Support;
 
 namespace GreekSwitch.Evaluation;
@@ -19,7 +20,7 @@ public static class Evaluator
     /// before/after comparisons type the same text. Defaults to <paramref name="data"/>.
     /// </param>
     public static IReadOnlyList<Tally> Run(ILanguageData data, ILanguageData? caseReference = null) =>
-        [.. WordLevel(data, caseReference: caseReference), LatinInGreek(data), .. Sentences(data)];
+        [.. WordLevel(data, caseReference: caseReference), UnaccentedCapitals(data), LatinInGreek(data), .. Sentences(data)];
 
     public static IEnumerable<Tally> WordLevel(ILanguageData data, int top = TopWords, ILanguageData? caseReference = null)
     {
@@ -57,6 +58,28 @@ public static class Evaluator
             yield return noContext;
             yield return context;
         }
+    }
+
+    /// <summary>The first word of a Greek sentence, typed without its accent in the English layout: easily taken for a name.</summary>
+    public static Tally UnaccentedCapitals(ILanguageData data)
+    {
+        var engine = EngineFactory.Create(data);
+        var tally = new Tally("Capitalised Greek without accents in the EN layout, Greek context", "corrected");
+        foreach (var (listed, zipf) in EvaluationData.FrequencyList(Lang.Greek, TopWords))
+        {
+            var bare = GreekText.FixFinalSigma(GreekText.StripDiacritics(listed));
+            var word = char.ToUpperInvariant(bare[0]) + bare[1..];
+            if (!GreekText.LacksAccent(word) || TryType(word, Lang.Greek) is not { } keys)
+            {
+                continue;
+            }
+
+            engine.SeedContext(Lang.Greek);
+            var replaced = engine.Decide(keys, Lang.English) is Replace;
+            tally.Add(Math.Pow(10, zipf), replaced, replaced ? null : word);
+        }
+
+        return tally;
     }
 
     /// <summary>English and Latin-script tokens typed on purpose inside Greek prose (office jargon, brands).</summary>

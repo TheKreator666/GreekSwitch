@@ -182,7 +182,10 @@ The rules, in order:
 1. **Skip code-like words**: digits or symbols such as `@ / _ #`, no letters at all, camelCase
    in both readings, a word glued to a preceding `x.` (domains such as `mail.com`), or a word
    during which you switched layout yourself (Alt+Shift, Win+Space).
-2. **Skip never-convert words.**
+2. **Skip never-convert words**, and spelling that fits only the language it was typed in: a Greek
+   accent on a letter (`Έμμα`), a Greek word cut off before a vowel (`στ'`), an acronym's plural
+   (`APIs`), and a capitalised word that would be Greek only with an accent you didn't type
+   (`Bash`, not `Βάση`), unless that Greek word is very common (`Oti` still becomes `Ότι`).
 3. **Both readings are words** (`den`/`δεν`, `toy`/`του`): replace only if the last words were in
    the other language **and** the other reading is far more common (Zipf at least 1.5 higher).
    Single letters are never replaced this way.
@@ -223,7 +226,7 @@ frequent words of each language, **weighted by how often they occur**:
 |---|---|---|
 | Typed correctly: wrongly changed | 0.01% | 0.00% |
 | Typed in the wrong layout: corrected, no context / with context | 69% / 87% | 73% / 90% |
-| Real sentences, wrong layout from a random word on: corrected / correct words changed | 87% / 0.04% | 86% / 0.43% |
+| Real sentences, wrong layout from a random word on: corrected / correct words changed | 87% / 0.00% | 85% / 0.08% |
 
 Latin words typed on purpose inside Greek (`email`, `pdf`, `Teams`, `tv`, `ai`): 0 of 118
 changed. What's left uncorrected is mostly single letters, true ties such as `to`/`το`, and
@@ -264,7 +267,9 @@ text. A unit test enforces this.
 - **Words valid in both languages are never changed**, and short words need context.
   `ok`/`οκ` and `India`/`Ινδια` stay as typed.
 - **Password detection depends on UI Automation.** Apps that don't expose it (some games, some
-  custom-drawn UIs) can't be detected; add them to the exclusion list.
+  custom-drawn UIs) can't be detected; add them to the exclusion list. If the check itself fails, even after a few
+  retries, GreekSwitch stays off in that field until the focus changes (the log says
+  `Password-field check got no answer`).
 - **Apps with their own autocorrect or autocomplete** (Word, some chat apps) may also react to
   the retyped text.
 - **Windows 11 Notepad with its Autocorrect on** can lose letters around a correction (`θέλω α`
